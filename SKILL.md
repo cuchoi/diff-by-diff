@@ -23,8 +23,10 @@ Only commit when the user says `commit`. Commit only the current reviewed unit u
    - If neither exists, ask the user which base branch to compare against.
 3. Fetch the selected base branch before building the comparison, unless the user explicitly says not to fetch.
 4. Compare the current working tree plus committed branch changes against the selected base branch.
-5. Build an ordered list of changed files and hunks.
-6. Keep an internal cursor for the current file/hunk.
+5. Determine whether each changed file or hunk is already committed,
+   staged, unstaged, or mixed.
+6. Build an ordered list of changed files and hunks.
+7. Keep an internal cursor for the current file/hunk.
 
 Useful commands:
 
@@ -34,28 +36,43 @@ git branch -r --list "origin/master" "origin/main"
 git fetch origin <master-or-main> --quiet
 git diff --stat <base-branch>
 git diff <base-branch> -- <path>
+git diff --cached -- <path>
+git diff -- <path>
 ```
 
 If uncommitted changes exist, include them in the review. Tell the user that the view is current working tree versus the selected base branch.
+
+Classify change state this way:
+
+- `Already committed`: present in `git diff <base-branch>` but absent from
+  `git diff --cached` and absent from `git diff`.
+- `Staged`: present in `git diff --cached`.
+- `Unstaged`: present in `git diff`.
+- `Mixed`: the current file or hunk includes both committed and uncommitted
+  changes.
 
 ## Per-Unit Response Format
 
 For each hunk or file, show only that unit and include:
 
 1. `Where`: file path and hunk context.
-2. `Diff`: the exact diff snippet for this unit.
-3. `Why`: why this change is needed.
-4. `Alternatives`: at least one alternative approach.
-5. `Tradeoffs`: concise pros/cons of current and alternative approaches.
-6. `Recommendation`: the path you recommend and why.
-7. `Status`: tell the user to say `next` to continue or `commit` to commit this unit.
+2. `Change state`: say whether this unit is already committed, staged,
+   unstaged, or mixed.
+3. `Diff`: the exact diff snippet for this unit.
+4. `Why`: why this change is needed.
+5. `Alternatives`: at least one alternative approach.
+6. `Tradeoffs`: concise pros/cons of current and alternative approaches.
+7. `Recommendation`: the path you recommend and why.
+8. `Status`: tell the user to say `next` to continue or `commit` to commit this unit.
 
 Keep the explanation bounded to the current unit. Do not summarize future hunks unless necessary to understand the current hunk.
 
 ## Navigation Rules
 
 - `next`: advance to the next hunk/file and show it.
-- `commit`: commit only the current reviewed hunk/file.
+- `commit`: commit only the current reviewed hunk/file when it is not already
+  committed. If the current unit is already committed, say that clearly and do
+  not create another commit.
 - Questions about the current unit: answer and stay on the current unit.
 - Requests to revise the current unit: make the edit, rerun relevant checks if needed, then show the updated current unit again.
 - Requests to skip: mark the unit skipped and move on only if the user clearly asks to skip or says `next`.
@@ -67,9 +84,13 @@ When there are no more units, say the review is complete and show a concise summ
 Before committing:
 
 1. Confirm the current unit is still present with `git diff <base-branch> -- <path>`.
-2. Stage only the current unit.
-3. Commit with a concise message scoped to that unit.
-4. Report the commit hash.
+2. Confirm whether the current unit is already committed, staged, unstaged, or
+   mixed.
+3. If it is already committed, do not commit. Tell the user: `This diff is
+   already committed.`
+4. Stage only the current unit.
+5. Commit with a concise message scoped to that unit.
+6. Report the commit hash.
 
 Prefer interactive patch staging for one hunk:
 
