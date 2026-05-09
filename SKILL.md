@@ -7,7 +7,10 @@ description: Interactive, hunk-by-hunk or file-by-file branch diff review agains
 
 ## Core Behavior
 
-Review diffs interactively against `origin/master` or `origin/main`, one unit at a time. A unit is normally one diff hunk; use one whole file only when the user explicitly asks for file-by-file review or the file is too small to benefit from hunk splitting.
+Review diffs interactively against the merge base of `origin/master` or
+`origin/main`, one unit at a time. A unit is normally one diff hunk; use one
+whole file only when the user explicitly asks for file-by-file review or the
+file is too small to benefit from hunk splitting.
 
 Do not advance past the current unit until the user says `next`. If the user asks questions or debates the current diff, stay on that same unit until they say `next`.
 
@@ -22,11 +25,13 @@ Only commit when the user says `commit`. Commit only the current reviewed unit u
    - If both exist and the intended base is unclear, ask the user which base to use.
    - If neither exists, ask the user which base branch to compare against.
 3. Fetch the selected base branch before building the comparison, unless the user explicitly says not to fetch.
-4. Compare the current working tree plus committed branch changes against the selected base branch.
+4. For branch or PR review, compare committed branch changes with a three-dot
+   merge-base diff: `git diff <base-branch>...HEAD`.
 5. Determine whether each changed file or hunk is already committed,
    staged, unstaged, or mixed.
-6. Build an ordered list of changed files and hunks.
-7. Keep an internal cursor for the current file/hunk.
+6. Include staged and unstaged working-tree changes separately when present.
+7. Build an ordered list of changed files and hunks.
+8. Keep an internal cursor for the current file/hunk.
 
 Useful commands:
 
@@ -34,18 +39,26 @@ Useful commands:
 git status --short --branch
 git branch -r --list "origin/master" "origin/main"
 git fetch origin <master-or-main> --quiet
-git diff --stat <base-branch>
-git diff <base-branch> -- <path>
+git diff --stat <base-branch>...HEAD
+git diff <base-branch>...HEAD -- <path>
 git diff --cached -- <path>
 git diff -- <path>
 ```
 
-If uncommitted changes exist, include them in the review. Tell the user that the view is current working tree versus the selected base branch.
+Use the three-dot diff for PR or branch review because it compares the branch
+against the merge base with the selected base branch. Do not use
+`git diff <base-branch>` as the main review list: if the base branch moved
+after the current branch split, a two-dot/tree diff can show unrelated base
+branch additions as deletions on the current branch.
+
+If uncommitted changes exist, include them in the review after the committed
+branch hunks. Tell the user that the view is the merge-base branch diff plus
+current staged/unstaged working-tree changes.
 
 Classify change state this way:
 
-- `Already committed`: present in `git diff <base-branch>` but absent from
-  `git diff --cached` and absent from `git diff`.
+- `Already committed`: present in `git diff <base-branch>...HEAD` but absent
+  from `git diff --cached` and absent from `git diff`.
 - `Staged`: present in `git diff --cached`.
 - `Unstaged`: present in `git diff`.
 - `Mixed`: the current file or hunk includes both committed and uncommitted
@@ -83,7 +96,9 @@ When there are no more units, say the review is complete and show a concise summ
 
 Before committing:
 
-1. Confirm the current unit is still present with `git diff <base-branch> -- <path>`.
+1. Confirm the current unit is still present with
+   `git diff <base-branch>...HEAD -- <path>` for committed branch hunks, or
+   the staged/unstaged diff for local changes.
 2. Confirm whether the current unit is already committed, staged, unstaged, or
    mixed.
 3. If it is already committed, do not commit. Tell the user: `This diff is
