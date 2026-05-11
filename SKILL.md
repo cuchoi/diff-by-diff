@@ -56,7 +56,10 @@ For each unit, show:
 
 - `Where`: file and hunk context.
 - `State`: `Already committed`, `Staged`, `Unstaged`, or `Mixed`.
-- `Diff`: only the current unit.
+- `Diff`: only the current unit, but do not over-compress it. Include enough
+  surrounding unchanged lines for the reader to understand the enclosing
+  function, branch, and data flow. Prefer a larger hunk over a context-free
+  fragment.
 - `Read`: concise explanation, risk, and recommendation.
 - `Next`: say `next` to continue or `commit` to commit this unit.
 
