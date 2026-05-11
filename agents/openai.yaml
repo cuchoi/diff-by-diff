@@ -1,4 +1,4 @@
 interface:
   display_name: "Diff By Diff"
-  short_description: "Review diffs one hunk at a time"
+  short_description: "Walk through branch diffs one unit at a time"
   default_prompt: "Use $diff-by-diff to walk me through this branch diff one hunk at a time."
